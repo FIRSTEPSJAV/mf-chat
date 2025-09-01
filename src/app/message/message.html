@@ -1,0 +1,11 @@
+<div
+  class="flex w-full"
+  [ngClass]="isMine ? 'justify-end' : 'justify-start'">
+  
+  <div
+    [ngClass]="isMine 
+      ? 'bg-emerald-500 text-white rounded-2xl rounded-br-none px-4 py-2 max-w-[70%] text-sm' 
+      : 'bg-gray-200 text-black rounded-2xl rounded-bl-none px-4 py-2 max-w-[70%] text-sm'">
+    {{ text }}
+  </div>
+</div>
