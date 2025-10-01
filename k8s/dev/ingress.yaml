@@ -1,0 +1,22 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+   name: mf-chat
+   namespace: firsteps-dev
+spec:
+   ingressClassName: public
+  #  tls:
+  #      - hosts:
+  #         - marshando.dynaco.co
+  #        secretName: marshando.dynaco.co
+   rules:
+   - host:
+     http:
+       paths:
+       - path: /api/mf-chat
+         pathType: Prefix
+         backend:
+           service:
+             name: mf-chat
+             port:
+               number: 8080
