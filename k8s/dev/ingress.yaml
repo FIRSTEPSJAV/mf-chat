@@ -13,10 +13,10 @@ spec:
    - host:
      http:
        paths:
-       - path: /api/mf-chat
+       - path: /mf-chat
          pathType: Prefix
          backend:
            service:
              name: mf-chat
              port:
-               number: 8080
+               number: 80

@@ -1,50 +1,74 @@
 <main class="">
-  <div class="border-l-4 border-l-emerald-500 pl-3">
-    <h1 class="text-3xl font-bold">Chat with Applicants</h1>
+  <div class="border-l-4 border-l-emerald-500 pl-3 flex justify-between items-center">
+    <h1 class="text-3xl font-bold">Chat</h1>
   </div>
 
   <div class="mt-7 grid grid-cols-1 md:grid-cols-3 gap-4">
+    <!-- Lista de usuarios -->
     <div class="p-5 bg-white rounded-md">
       <label class="input">
         <lucide-angular [img]="SearchIcon" class="text-gray-500 size-5"></lucide-angular>
         <input type="search" required placeholder="Search" />
       </label>
-      <div class="overflow-auto flex flex-col gap-5 h-120 mt-4">
-        <app-list-card-chat></app-list-card-chat>
-        <app-list-card-chat></app-list-card-chat>
-        <app-list-card-chat></app-list-card-chat>
-        <app-list-card-chat></app-list-card-chat>
-        <app-list-card-chat></app-list-card-chat>
-        <app-list-card-chat></app-list-card-chat>
-        <app-list-card-chat></app-list-card-chat>
-        <app-list-card-chat></app-list-card-chat>
+
+      <div class="overflow-auto flex flex-col gap-2 h-120 mt-4">
+        <button
+          *ngFor="let user of users"
+          (click)="selectRecipient(user.username)"
+          [ngClass]="{
+            'bg-emerald-100': selectedRecipient === user.username,
+            'bg-white': selectedRecipient !== user.username
+          }"
+          class="flex items-center gap-3 p-3 rounded-md border cursor-pointer hover:bg-emerald-50"
+        >
+          <img class="rounded-full w-10 h-10" src="/tempphoto.jpg" alt="Freelancer photo" />
+          <div>
+            <h4 class="font-semibold text-md">{{ user.username }}</h4>
+            <p
+              class="text-xs"
+              [ngClass]="{
+                'text-green-600': user.status === 'CONNECTED',
+                'text-gray-400': user.status === 'DISCONNECTED'
+              }"
+            >
+              {{ user.status === 'CONNECTED' ? 'online' : 'offline' }}
+            </p>
+          </div>
+        </button>
       </div>
     </div>
-    <div class="p-5 bg-white rounded-md col-span-2">
+
+    <!-- Chat principal -->
+    <div class="p-5 bg-white rounded-md col-span-2" *ngIf="selectedRecipient">
       <div class="flex items-center gap-3">
         <img class="rounded-full w-12 h-12" src="/tempphoto.jpg" alt="Freelancer photo" />
-        <div class="">
-          <h4 class="font-semibold">Freelancer</h4>
-          <p class="text-xs text-gray-500">Andres Felipe Velez Echeverry</p>
+        <div>
+          <h4 class="font-semibold">{{ selectedRecipient }}</h4>
+          <p class="text-xs text-gray-500">Conversación activa</p>
         </div>
       </div>
       <div class="divider"></div>
 
       <div class="overflow-auto flex flex-col gap-5 h-100">
-        <app-message [text]="'Hola, ¿cómo estás?'" [isMine]="true"></app-message>
-        <app-message [text]="'Todo bien, ¿y tú?'" [isMine]="false"></app-message>
-        
+        <app-message
+          *ngFor="let msg of messages"
+          [text]="msg.text"
+          [isMine]="msg.isMine"
+        ></app-message>
       </div>
 
       <div class="divider"></div>
 
-      <form class="flex items-center gap-2">
-        <input class="input w-full" type="text" placeholder="Write a message..." />
-        <button class="btn bg-emerald-500">
+      <form class="flex items-center gap-2" (submit)="sendMessage($event, messageInput)">
+        <input class="input w-full" type="text" placeholder="Write a message..." #messageInput />
+        <button type="submit" class="btn bg-emerald-500">
           <lucide-angular [img]="SendIcon" class="text-white size-5"></lucide-angular>
-          
         </button>
       </form>
+    </div>
+
+    <div *ngIf="!selectedRecipient" class="col-span-2 flex justify-center items-center text-gray-500">
+      <p>Select a user to start chatting</p>
     </div>
   </div>
 </main>

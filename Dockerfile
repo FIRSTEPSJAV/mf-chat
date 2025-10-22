@@ -23,7 +23,7 @@ FROM httpd:alpine
 COPY httpd.conf /usr/local/apache2/conf/httpd.conf
 
 # Copiar los archivos construidos al directorio de Apache
-COPY --from=build /app/dist/mf_chat/browser /usr/local/apache2/htdocs/mf_chat
+COPY --from=build /app/dist/mf_chat/browser /usr/local/apache2/htdocs/mf-chat
 
 # Exponer el puerto 80
 EXPOSE 80

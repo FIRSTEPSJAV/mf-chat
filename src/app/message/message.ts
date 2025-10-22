@@ -10,5 +10,6 @@ import { Component, Input } from '@angular/core';
 export class Message {
   @Input() text!: string;        // el texto del mensaje
   @Input() isMine: boolean = false;
+  
 
 }
