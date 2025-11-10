@@ -122,7 +122,6 @@ export class ChatContratista implements OnInit {
     // 👇 Enviar por STOMP (ruta relativa)
     this.stompClient.send('/app/sendMessage', {}, JSON.stringify(message));
 
-    this.messages.push({ text: content, isMine: true });
     input.value = '';
   }
 
