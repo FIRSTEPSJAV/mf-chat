@@ -42,7 +42,7 @@ export class ChatContratista implements OnInit {
 
   // 🔌 Conexión SockJS/STOMP
   connect() {
-    const socket = new SockJS(`${environment.apiUrl}/chat?username=${encodeURIComponent(this.username)}`);
+    const socket = new SockJS(`${environment.apiUrl}/api/ms-chat/chat?username=${encodeURIComponent(this.username)}`);
     this.stompClient = Stomp.over(socket);
 
     this.stompClient.connect({}, (frame: any) => {
@@ -57,7 +57,7 @@ export class ChatContratista implements OnInit {
 
   // 👥 Cargar lista inicial de usuarios
   fetchUsers() {
-    fetch(`${environment.apiUrl}/api/users`)
+    fetch(`${environment.apiUrl}/api/ms-chat/api/users`)
       .then((r) => r.json())
       .then((users) => {
         this.users = users;
@@ -76,13 +76,13 @@ export class ChatContratista implements OnInit {
       this.currentRoomSubscription.unsubscribe();
     }
 
-    fetch(`${environment.apiUrl}/api/room/${this.username}/${recipient}`)
+    fetch(`${environment.apiUrl}/api/ms-chat/api/room/${this.username}/${recipient}`)
       .then((r) => r.text())
       .then((roomId) => {
         this.currentRoomId = roomId;
 
         // 🗂️ Cargar historial
-        fetch(`${environment.apiUrl}/api/room/${roomId}/history`)
+        fetch(`${environment.apiUrl}/api/ms-chat/api/room/${roomId}/history`)
           .then((r) => r.json())
           .then((messages) => {
             this.chatHistory[roomId] = messages;
