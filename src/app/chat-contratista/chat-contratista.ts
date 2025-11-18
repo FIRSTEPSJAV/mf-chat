@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { LucideAngularModule, Search, Send } from 'lucide-angular';
 import { Message } from '../message/message';
 import { CommonModule } from '@angular/common';
@@ -12,323 +12,220 @@ interface User {
   status: 'CONNECTED' | 'DISCONNECTED';
 }
 
-interface ChatMessage {
-  sender: string;
-  recipient: string;
-  content: string;
-  chatRoomId: string;
-  timestamp?: Date;
-}
-
 @Component({
   selector: 'app-chat-contratista',
   imports: [LucideAngularModule, Message, CommonModule],
   templateUrl: './chat-contratista.html',
   styleUrl: './chat-contratista.css',
 })
-export class ChatContratista implements OnInit, OnDestroy {
+export class ChatContratista implements OnInit {
   readonly SearchIcon = Search;
   readonly SendIcon = Send;
 
   stompClient: any = null;
-  username: string = localStorage.getItem('username') || 'contratista'; // Cambiado a 'contratista'
+  username: string = localStorage.getItem('username') || 'andres';
   selectedRecipient: string | null = null;
   users: User[] = [];
-  messages: { text: string; isMine: boolean; timestamp?: Date }[] = [];
+  messages: { text: string; isMine: boolean }[] = [];
 
   currentRoomId: string | null = null;
   currentRoomSubscription: any = null;
   chatHistory: Record<string, any[]> = {};
-  
-  isConnected: boolean = false;
-  connectionAttempts: number = 0;
-  maxConnectionAttempts: number = 3;
 
   ngOnInit() {
+    console.log('🔵 ngOnInit ejecutado');
+    console.log('🔵 Username:', this.username);
+    
     if (!this.username) {
+      console.log('🔴 No hay username, redirigiendo a login');
       window.location.href = '/login';
+      return;
     }
+    
+    this.fetchUsers();
     this.connect();
   }
 
-  ngOnDestroy() {
-    this.disconnect();
-  }
-
-  // 🔌 Conexión SockJS/STOMP mejorada
+  // 🔌 Conexión SockJS/STOMP
   connect() {
+    console.log('🟡 Intentando conectar WebSocket...');
+    const socketUrl = `${environment.apiUrl}/api/ms-chat/chat?username=${encodeURIComponent(this.username)}`;
+    console.log('🟡 URL del WebSocket:', socketUrl);
+    
     try {
-      // URL corregida - usa el endpoint base sin parámetros adicionales
-      const socketUrl = `${environment.apiUrl}/api/ms-chat/chat`;
-      console.log('🔄 Conectando a:', socketUrl);
-      
       const socket = new SockJS(socketUrl);
       this.stompClient = Stomp.over(socket);
-      
-      // Configurar headers
-      const headers = {
-        'username': this.username
-      };
+      console.log('🟢 SockJS creado correctamente');
 
-      // Deshabilitar logs debug si no son necesarios
-      this.stompClient.debug = null;
+      this.stompClient.connect({}, (frame: any) => {
+        console.log('✅ Conectado al servidor:', frame);
 
-      this.stompClient.connect(headers, 
-        (frame: any) => {
-          console.log('✅ Conectado al servidor STOMP:', frame);
-          this.isConnected = true;
-          this.connectionAttempts = 0;
-          
-          this.setupSubscriptions();
-          this.fetchUsers();
-        },
-        (error: any) => {
-          console.error('❌ Error de conexión STOMP:', error);
-          this.isConnected = false;
-          this.handleConnectionError();
-        }
-      );
-
+        // 👇 Suscripción a la lista de usuarios (sin environment)
+        this.stompClient.subscribe('/topic/users', (msg: any) => {
+          console.log('📨 Mensaje recibido en /topic/users:', msg.body);
+          try {
+            this.users = JSON.parse(msg.body);
+            console.log('🟢 Usuarios actualizados:', this.users);
+          } catch (error) {
+            console.error('🔴 Error parseando usuarios:', error);
+          }
+        });
+      }, (error: any) => {
+        console.error('🔴 Error en conexión STOMP:', error);
+      });
     } catch (error) {
-      console.error('❌ Error al crear conexión SockJS:', error);
-      this.handleConnectionError();
+      console.error('🔴 Error creando SockJS:', error);
     }
   }
 
-  // 🔄 Configurar suscripciones
-  private setupSubscriptions() {
-    // Suscripción a lista de usuarios
-    this.stompClient.subscribe('/topic/users', (msg: any) => {
-      try {
-        const users = JSON.parse(msg.body);
-        console.log('👥 Usuarios recibidos:', users);
-        this.users = users;
-      } catch (error) {
-        console.error('Error al procesar usuarios:', error);
-      }
-    });
-
-    // Suscripción a errores
-    this.stompClient.subscribe('/user/queue/errors', (msg: any) => {
-      console.error('Error del servidor:', msg.body);
-    });
-  }
-
-  // 🚨 Manejar errores de conexión
-  private handleConnectionError() {
-    this.connectionAttempts++;
-    if (this.connectionAttempts <= this.maxConnectionAttempts) {
-      console.log(`🔄 Reintentando conexión (${this.connectionAttempts}/${this.maxConnectionAttempts})...`);
-      setTimeout(() => this.connect(), 3000);
-    } else {
-      console.error('❌ Máximo de intentos de conexión alcanzado');
-      // Mostrar mensaje al usuario
-      alert('No se pudo conectar al chat. Por favor, recarga la página.');
-    }
-  }
-
-  // 👥 Cargar lista inicial de usuarios (método mejorado)
+  // 👥 Cargar lista inicial de usuarios
   fetchUsers() {
-    fetch(`${environment.apiUrl}/api/ms-chat/api/users`, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-      }
-    })
-    .then(response => {
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-      return response.json();
-    })
-    .then(users => {
-      console.log('Usuarios cargados:', users);
-      this.users = users;
-    })
-    .catch(error => {
-      console.error('Error al cargar usuarios:', error);
-    });
+    const usersUrl = `${environment.apiUrl}/api/ms-chat/api/users`;
+    console.log('🟡 Fetching usuarios desde:', usersUrl);
+    
+    fetch(usersUrl)
+      .then((r) => {
+        console.log('🟢 Response status:', r.status);
+        if (!r.ok) {
+          throw new Error(`HTTP error! status: ${r.status}`);
+        }
+        return r.json();
+      })
+      .then((users) => {
+        console.log('🟢 Usuarios obtenidos:', users);
+        this.users = users;
+      })
+      .catch((error) => {
+        console.error('🔴 Error fetching usuarios:', error);
+      });
   }
 
   // 💬 Seleccionar usuario
   selectRecipient(recipient: string) {
-    if (recipient === this.username) {
-      console.warn('No puedes chatear contigo mismo');
-      return;
-    }
-    
+    console.log('🟡 Seleccionando recipiente:', recipient);
     this.selectedRecipient = recipient;
     this.subscribeToRoom(recipient);
   }
 
-  // 🔔 Suscribirse a sala (método mejorado)
+  // 🔔 Suscribirse a sala
   subscribeToRoom(recipient: string) {
-    if (!this.isConnected) {
-      console.error('No hay conexión STOMP activa');
-      return;
-    }
-
-    // Cancelar suscripción anterior
+    console.log('🟡 Suscribiendo a room para:', recipient);
+    
     if (this.currentRoomSubscription) {
+      console.log('🟡 Desuscribiendo de room anterior');
       this.currentRoomSubscription.unsubscribe();
-      this.currentRoomSubscription = null;
     }
 
-    // Obtener room ID
-    fetch(`${environment.apiUrl}/api/ms-chat/api/room/${this.username}/${recipient}`)
-      .then(response => {
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
+    const roomUrl = `${environment.apiUrl}/api/ms-chat/api/room/${this.username}/${recipient}`;
+    console.log('🟡 Obteniendo room ID desde:', roomUrl);
+    
+    fetch(roomUrl)
+      .then((r) => {
+        console.log('🟢 Response status room:', r.status);
+        if (!r.ok) {
+          throw new Error(`HTTP error! status: ${r.status}`);
         }
-        return response.text();
+        return r.text();
       })
-      .then(roomId => {
-        console.log('Room ID obtenido:', roomId);
+      .then((roomId) => {
+        console.log('🟢 Room ID obtenido:', roomId);
         this.currentRoomId = roomId;
+
+        // 🗂️ Cargar historial
+        const historyUrl = `${environment.apiUrl}/api/ms-chat/api/room/${roomId}/history`;
+        console.log('🟡 Cargando historial desde:', historyUrl);
         
-        // Cargar historial
-        this.loadChatHistory(roomId);
-        
-        // Suscribirse a mensajes en tiempo real
-        this.subscribeToRoomMessages(roomId);
-      })
-      .catch(error => {
-        console.error('Error al obtener room ID:', error);
-      });
-  }
-
-  // 📜 Cargar historial del chat
-  private loadChatHistory(roomId: string) {
-    fetch(`${environment.apiUrl}/api/ms-chat/api/room/${roomId}/history`)
-      .then(response => {
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-        return response.json();
-      })
-      .then(messages => {
-        console.log('Historial cargado:', messages);
-        this.chatHistory[roomId] = messages;
-        this.messages = messages.map((m: any) => ({
-          text: m.content,
-          isMine: m.sender === this.username,
-          timestamp: m.timestamp ? new Date(m.timestamp) : new Date()
-        }));
-      })
-      .catch(error => {
-        console.error('Error al cargar historial:', error);
-        this.messages = [];
-      });
-  }
-
-  // 🔄 Suscribirse a mensajes de la sala
-  private subscribeToRoomMessages(roomId: string) {
-    if (!this.stompClient || !this.isConnected) {
-      console.error('STOMP client no está conectado');
-      return;
-    }
-
-    this.currentRoomSubscription = this.stompClient.subscribe(
-      `/user/queue/room/${roomId}`,
-      (msg: any) => {
-        try {
-          const message = JSON.parse(msg.body);
-          console.log('Nuevo mensaje recibido:', message);
-          
-          this.messages.push({
-            text: message.content,
-            isMine: message.sender === this.username,
-            timestamp: new Date()
+        fetch(historyUrl)
+          .then((r) => {
+            console.log('🟢 Response status historial:', r.status);
+            if (!r.ok) {
+              throw new Error(`HTTP error! status: ${r.status}`);
+            }
+            return r.json();
+          })
+          .then((messages) => {
+            console.log('🟢 Historial obtenido:', messages);
+            this.chatHistory[roomId] = messages;
+            this.messages = messages.map((m: any) => ({
+              text: m.content,
+              isMine: m.sender === this.username,
+            }));
+            console.log('🟢 Mensajes procesados:', this.messages);
+          })
+          .catch((error) => {
+            console.error('🔴 Error cargando historial:', error);
           });
-          
-          // Trigger change detection
-          this.messages = [...this.messages];
-        } catch (error) {
-          console.error('Error al procesar mensaje:', error);
-        }
-      },
-      (error: any) => {
-        console.error('Error en suscripción a sala:', error);
-      }
-    );
+
+        // 🔄 Suscripción a mensajes en tiempo real
+        const subscriptionPath = `/user/queue/room/${roomId}`;
+        console.log('🟡 Suscribiendo a:', subscriptionPath);
+        
+        this.currentRoomSubscription = this.stompClient.subscribe(
+          subscriptionPath,
+          (msg: any) => {
+            console.log('📨 Mensaje recibido en tiempo real:', msg.body);
+            try {
+              const message = JSON.parse(msg.body);
+              console.log('🟢 Mensaje parseado:', message);
+              this.messages.push({
+                text: message.content,
+                isMine: message.sender === this.username,
+              });
+              console.log('🟢 Mensajes actualizados:', this.messages);
+            } catch (error) {
+              console.error('🔴 Error parseando mensaje en tiempo real:', error);
+            }
+          }
+        );
+        console.log('🟢 Suscripción creada correctamente');
+      })
+      .catch((error) => {
+        console.error('🔴 Error obteniendo room ID:', error);
+      });
   }
 
-  // ✉️ Enviar mensaje (método mejorado)
+  // ✉️ Enviar mensaje
   sendMessage(event: Event, input: HTMLInputElement) {
     event.preventDefault();
-    
     const content = input.value.trim();
-    if (!content) {
-      console.warn('Mensaje vacío');
-      return;
-    }
+    console.log('🟡 Intentando enviar mensaje:', { content, selectedRecipient: this.selectedRecipient, currentRoomId: this.currentRoomId });
     
-    if (!this.selectedRecipient || !this.currentRoomId) {
-      console.error('No hay destinatario o room ID seleccionado');
+    if (!content) {
+      console.log('🔴 Contenido vacío, no se envía');
+      return;
+    }
+    if (!this.selectedRecipient) {
+      console.log('🔴 No hay recipiente seleccionado');
+      return;
+    }
+    if (!this.currentRoomId) {
+      console.log('🔴 No hay room ID');
       return;
     }
 
-    if (!this.isConnected) {
-      console.error('No hay conexión activa');
-      alert('No hay conexión con el servidor. Por favor, intenta nuevamente.');
-      return;
-    }
-
-    const message: ChatMessage = {
+    const message = {
       sender: this.username,
       recipient: this.selectedRecipient,
-      content: content,
-      chatRoomId: this.currentRoomId
+      content,
+      chatRoomId: this.currentRoomId,
     };
 
-    console.log('Enviando mensaje:', message);
-
+    console.log('🟡 Enviando mensaje STOMP:', message);
+    
     try {
+      // 👇 Enviar por STOMP (ruta relativa)
       this.stompClient.send('/app/sendMessage', {}, JSON.stringify(message));
-      
-      // Agregar mensaje localmente inmediatamente
-      this.messages.push({
-        text: content,
-        isMine: true,
-        timestamp: new Date()
-      });
-      
-      // Limpiar input
-      input.value = '';
-      
-      // Trigger change detection
-      this.messages = [...this.messages];
-      
+      console.log('✅ Mensaje enviado correctamente');
     } catch (error) {
-      console.error('Error al enviar mensaje:', error);
-      alert('Error al enviar mensaje. Por favor, intenta nuevamente.');
+      console.error('🔴 Error enviando mensaje STOMP:', error);
     }
-  }
 
-  // 🔌 Desconectar
-  disconnect() {
-    if (this.currentRoomSubscription) {
-      this.currentRoomSubscription.unsubscribe();
-    }
-    
-    if (this.stompClient && this.isConnected) {
-      this.stompClient.disconnect();
-    }
-    
-    this.isConnected = false;
-    console.log('🔌 Desconectado del servidor STOMP');
-  }
-
-  // 🔄 Reconectar manualmente
-  reconnect() {
-    this.disconnect();
-    this.connectionAttempts = 0;
-    setTimeout(() => this.connect(), 1000);
+    input.value = '';
   }
 
   logout() {
-    this.disconnect();
-    localStorage.removeItem('username');
+    console.log('🟡 Cerrando sesión');
+    localStorage.removeItem('chatUsername');
     window.location.href = '/login';
   }
 }
